@@ -1,0 +1,132 @@
+
+enable
+configure terminal
+
+! -------------------------------
+! Basic Configuration
+! -------------------------------
+hostname Router-Claudya
+no ip domain-lookup
+enable secret cisco123
+
+service password-encryption
+
+line console 0
+ password console123
+ login
+ exit
+
+line vty 0 4
+ password vty123
+ login
+ transport input telnet ssh
+ exit
+
+banner motd #
+========================================
+  AKSES TERBATAS
+  Router Konfigurasi Claudya
+========================================
+#
+
+! -------------------------------
+! Interface Configuration
+! -------------------------------
+interface GigabitEthernet0/0
+ description Koneksi ke Internet
+ ip address 200.1.1.2 255.255.255.252
+ ip nat outside
+ no shutdown
+ exit
+
+interface GigabitEthernet0/1
+ description Koneksi ke Switch (Trunk)
+ no shutdown
+ exit
+
+! -------------------------------
+! VLAN - Router on a Stick
+! -------------------------------
+interface GigabitEthernet0/1.10
+ encapsulation dot1Q 10
+ ip address 192.168.10.1 255.255.255.0
+ ip nat inside
+ exit
+
+interface GigabitEthernet0/1.20
+ encapsulation dot1Q 20
+ ip address 192.168.20.1 255.255.255.0
+ ip nat inside
+ exit
+
+interface GigabitEthernet0/1.30
+ encapsulation dot1Q 30
+ ip address 192.168.30.1 255.255.255.0
+ ip nat inside
+ exit
+
+! -------------------------------
+! DHCP Configuration
+! -------------------------------
+ip dhcp excluded-address 192.168.10.1 192.168.10.10
+ip dhcp excluded-address 192.168.20.1 192.168.20.10
+ip dhcp excluded-address 192.168.30.1 192.168.30.10
+
+ip dhcp pool VLAN10
+ network 192.168.10.0 255.255.255.0
+ default-router 192.168.10.1
+ dns-server 8.8.8.8
+ exit
+
+ip dhcp pool VLAN20
+ network 192.168.20.0 255.255.255.0
+ default-router 192.168.20.1
+ dns-server 8.8.8.8
+ exit
+
+ip dhcp pool VLAN30
+ network 192.168.30.0 255.255.255.0
+ default-router 192.168.30.1
+ dns-server 8.8.8.8
+ exit
+
+! -------------------------------
+! Routing RIP v2
+! -------------------------------
+router rip
+ version 2
+ no auto-summary
+ network 192.168.10.0
+ network 192.168.20.0
+ redistribute ospf 1 metric 2
+ exit
+
+! -------------------------------
+! Routing OSPF
+! -------------------------------
+router ospf 1
+ router-id 1.1.1.1
+ network 192.168.30.0 0.0.0.255 area 0
+ network 200.1.1.0 0.0.0.3 area 0
+ redistribute rip subnets
+ exit
+
+! -------------------------------
+! ACL Configuration
+! -------------------------------
+access-list 100 permit ip 192.168.10.0 0.0.0.255 any
+access-list 100 permit ip 192.168.20.0 0.0.0.255 any
+access-list 100 permit ip 192.168.30.0 0.0.0.255 any
+
+! -------------------------------
+! NAT Configuration
+! -------------------------------
+ip nat inside source list 100 interface GigabitEthernet0/0 overload
+
+! -------------------------------
+! Default Route
+! -------------------------------
+ip route 0.0.0.0 0.0.0.0 200.1.1.1
+
+end
+write memory
